@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "naboo-py"
+version = "0.1.0"
+description = "An python support lib for the Naboo SCPI Device"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+    { name = "Henrique Domiciano", email = "henriquedomiciano@yahoo.com" },
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "future>=1.0.0",
+    "iso8601>=2.1.0",
+    "pyserial>=3.5",
+    "pyusb>=1.3.1",
+    "pyvisa>=1.14.1",
+    "pyvisa-py>=0.7.2",
+    "pyyaml>=6.0.3",
+    "serial>=0.0.97",
+    "typing-extensions>=4.16.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pyright]
+include = ["src", "tests"]
+extraPaths = ["src"]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[project.urls]
+Homepage = "https://github.com/you/mypackage"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/naboo"]
