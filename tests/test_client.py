@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from  import client as client_module
+from naboo import client as client_module
 from naboo.client import NabooClient, discover_naboo_resource
 
 
