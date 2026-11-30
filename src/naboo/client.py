@@ -71,6 +71,17 @@ class NabooClient:
                 raise TimeoutError("Timed out waiting for Naboo execution_bitmap to return to 0.")
             time.sleep(poll_interval_s)
 
+    def abort_channel(self, channel:int):
+        self._validate_channel(channel)
+        self.inst.write(f"DIGital:EXECute:ABORt {channel}")        
+
+    def abort_all_channels(self):
+        self.inst.write("DIGital:EXECute:ABORt")        
+    
+    def reset_channel(self, channel:int):
+        self._validate_channel(channel)
+        self.inst.write(f"DIGital:RESet {channel}")        
+    
     @classmethod
     def _validate_channel(cls, channel: int) -> None:
         if not 1 <= channel <= cls.CHANNEL_COUNT:

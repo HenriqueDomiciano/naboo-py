@@ -98,6 +98,18 @@ def test_pin_state(naboo, inst):
     assert naboo.pin_state(2) == 1
     inst.query.assert_called_once_with("DIGital:STATe? 2")
 
+def test_abort_channel(naboo,inst):
+    naboo.abort_channel(1)
+    inst.write.assert_called_once_with("DIGital:EXECute:ABORt 1")        
+
+def test_abort_all_channels(naboo, inst):
+    naboo.abort_all_channels()
+    inst.write.assert_called_once_with("DIGital:EXECute:ABORt")        
+
+def test_reset_channel(naboo, inst):
+    naboo.reset_channel(1)
+    inst.write.assert_called_once_with("DIGital:RESet 1")        
+
 
 # ---------- channel validation ----------
 
