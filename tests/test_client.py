@@ -10,7 +10,7 @@ from naboo.client import NabooClient, discover_naboo_resource
 def mock_rm(monkeypatch):
     """Replace pyvisa.ResourceManager with a mock; returns the mock manager."""
     rm = MagicMock(name="ResourceManager")
-    monkeypatch.setattr(client_module.pyvisa, "ResourceManager", lambda: rm)
+    monkeypatch.setattr(client_module.pyvisa, "ResourceManager", lambda *args, **kwargs: rm)
     return rm
 
 

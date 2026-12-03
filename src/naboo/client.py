@@ -1,9 +1,52 @@
-import argparse
-import sys
+import logging
 import time
-from typing import List, Tuple
+from typing import Any, List, Tuple
 
 import pyvisa
+
+
+logger = logging.getLogger(__name__)
+
+
+class LoggedVisaResource:
+    """Wrapper around a PyVISA resource that logs all TX/RX traffic."""
+
+    def __init__(self, resource: pyvisa.resources.MessageBasedResource):
+        self._res = resource
+
+    def write(self, message: str, *args: Any, **kwargs: Any) -> int:
+        logger.debug("TX [ASCII]: %r", message)
+        return self._res.write(message, *args, **kwargs)
+
+    def read(self, *args: Any, **kwargs: Any) -> str:
+        response = self._res.read(*args, **kwargs)
+        logger.debug("RX [ASCII]: %r", response)
+        return response
+
+    def query(self, message: str, *args: Any, **kwargs: Any) -> str:
+        # Logs TX and RX clearly without duplicating if write/read are separate
+        logger.debug("TX [QUERY]: %r", message)
+        response = self._res.query(message, *args, **kwargs)
+        logger.debug("RX [QUERY]: %r", response)
+        return response
+
+    def write_raw(self, message: bytes) -> int:
+        logger.debug("TX [%d B]: %s | raw=%r", len(message), message.hex(" "), message)
+        return self._res.write_raw(message)
+
+    def read_bytes(self, count: int, *args: Any, **kwargs: Any) -> bytes:
+        data = self._res.read_bytes(count, *args, **kwargs)
+        logger.debug("RX [%d B]: %s | raw=%r", len(data), data.hex(" "), data)
+        return data
+
+    def read_raw(self, *args: Any, **kwargs: Any) -> bytes:
+        data = self._res.read_raw(*args, **kwargs)
+        logger.debug("RX [%d B]: %s | raw=%r", len(data), data.hex(" "), data)
+        return data
+
+    def __getattr__(self, name: str) -> Any:
+        # Forward all other PyVISA attributes/methods (timeout, termination, close, etc.)
+        return getattr(self._res, name)
 
 
 class NabooClient:
@@ -12,11 +55,14 @@ class NabooClient:
     CHANNEL_COUNT = 9
 
     def __init__(self, resource_name: str, timeout_ms: int = 2000) -> None:
-        self._rm = pyvisa.ResourceManager()
-        self.inst = self._rm.open_resource(resource_name)
-        self.inst.timeout = timeout_ms
-        self.inst.write_termination = "\n"
-        self.inst.read_termination = "\n"
+        self._rm = pyvisa.ResourceManager("@py")
+        self.raw_resource = self._rm.open_resource(resource_name)
+        self.raw_resource.timeout = timeout_ms
+        self.raw_resource.write_termination = "\n"
+        self.raw_resource.read_termination = "\n"
+        self.inst = LoggedVisaResource(
+            self.raw_resource
+        ) 
 
     def close(self) -> None:
         self.inst.close()
@@ -89,7 +135,9 @@ class NabooClient:
 
         return [(parts[i], parts[i + 1]) for i in range(0, len(parts), 2)]
 
-    def wait_until_idle(self, poll_interval_s: float = 0.05, max_wait_s: float = 10.0) -> None:
+    def wait_until_idle(
+        self, poll_interval_s: float = 0.05, max_wait_s: float = 10.0
+    ) -> None:
         """
         Wait until the execution bitmap returns to 0, indicating that all channels are idle.
         Raises a TimeoutError if the wait exceeds max_wait_s.
@@ -97,61 +145,68 @@ class NabooClient:
         deadline = time.monotonic() + max_wait_s
         while self.execution_bitmap() != 0:
             if time.monotonic() > deadline:
-                raise TimeoutError("Timed out waiting for Naboo execution_bitmap to return to 0.")
+                raise TimeoutError(
+                    "Timed out waiting for Naboo execution_bitmap to return to 0."
+                )
             time.sleep(poll_interval_s)
 
-    def abort_channel(self, channel:int):
+    def abort_channel(self, channel: int):
         """
         Abort execution for the specified channel.
         """
         self._validate_channel(channel)
-        self.inst.write(f"DIGital:EXECute:ABORt {channel}")        
+        self.inst.write(f"DIGital:EXECute:ABORt {channel}")
 
     def abort_all_channels(self):
         """
         Abort execution for all channels.
         """
-        self.inst.write("DIGital:EXECute:ABORt")        
-    
-    def reset_channel(self, channel:int):
+        self.inst.write("DIGital:EXECute:ABORt")
+
+    def reset_channel(self, channel: int):
         """
         Reset the specified channel.
         """
         self._validate_channel(channel)
-        self.inst.write(f"DIGital:RESet {channel}")        
-    
+        self.inst.write(f"DIGital:RESet {channel}")
+
     @classmethod
     def _validate_channel(cls, channel: int) -> None:
         if not 1 <= channel <= cls.CHANNEL_COUNT:
-            raise ValueError(f"Channel must be between 1 and {cls.CHANNEL_COUNT}, got {channel}")
+            raise ValueError(
+                f"Channel must be between 1 and {cls.CHANNEL_COUNT}, got {channel}"
+            )
 
-    def add_repeat(self, channel:int, repetition:int): 
+    def add_repeat(self, channel: int, repetition: int):
         """
         Add a repeat command for the specified channel.
         """
         self._validate_channel(channel)
         self.inst.write(f"DIGital:REPeat {channel},{repetition}")
 
-    def get_repeat(self, channel:int)-> int: 
+    def get_repeat(self, channel: int) -> int:
         """
         Get the current repeat count for the specified channel.
         """
         self._validate_channel(channel)
         return int(self.inst.query(f"DIGital:REPeat? {channel}").strip())
 
-    def execute_channel(self, channel:int):
+    def execute_channel(self, channel: int):
         """
         Execute the specified channel.
         """
         self._validate_channel(channel)
         self.inst.write(f"DIGital:EXECute {channel}")
 
+
 def discover_naboo_resource() -> str:
     rm = pyvisa.ResourceManager()
     try:
         resources = rm.list_resources()
         if not resources:
-            raise RuntimeError("No VISA resources found. Check USB connection and drivers.")
+            raise RuntimeError(
+                "No VISA resources found. Check USB connection and drivers."
+            )
         print("Discovered VISA resources:", resources)
         for res in resources:
             if "USB" in res.upper():
@@ -159,4 +214,3 @@ def discover_naboo_resource() -> str:
         return resources[0]
     finally:
         rm.close()
-
