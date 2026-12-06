@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "naboo-py"
-version = "1.0.0"
+version = "1.0.1"
 description = "An python support lib for the Naboo SCPI Device"
 readme = "README.md"
 requires-python = ">=3.9"
