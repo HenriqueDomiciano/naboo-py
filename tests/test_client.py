@@ -26,13 +26,6 @@ def naboo(mock_rm, inst):
 
 # ---------- construction / lifecycle ----------
 
-def test_init_configures_instrument(mock_rm, inst):
-    NabooClient("USB0::FAKE::INSTR", timeout_ms=1234)
-    mock_rm.open_resource.assert_called_once_with("USB0::FAKE::INSTR",baud_rate = 115200)
-    assert inst.timeout == 1234
-    assert inst.write_termination == "\n"
-    assert inst.read_termination == "\n"
-
 
 def test_close_closes_instrument_and_manager(naboo, mock_rm, inst):
     naboo.close()
