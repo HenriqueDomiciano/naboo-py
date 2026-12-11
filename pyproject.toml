@@ -25,7 +25,6 @@ dependencies = [
     "pyvisa>=1.14.1",
     "pyvisa-py>=0.7.2",
     "pyyaml>=6.0.3",
-    "serial>=0.0.97",
     "typing-extensions>=4.16.0",
 ]
 
