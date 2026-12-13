@@ -5,6 +5,11 @@ SCPI digital output controller, a 9-channel sequencer running Embassy firmware o
 
 You queue timed high/low steps on each channel, set a repeat count, and start the channels. The firmware drives the pins and times each step on the device, so timing does not depend on your serial link.
 
+## Read the Docs 
+
+[Documentation](https://henriquedomiciano.github.io/naboo-py)
+
+
 ## Contents
 
 - [Installation](#installation)
