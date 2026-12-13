@@ -30,6 +30,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
+docs = ["sphinx", "sphinx-rtd-theme"]
 
 [tool.pyright]
 include = ["src", "tests"]
@@ -42,7 +43,7 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [project.urls]
-Homepage = "https://github.com/you/mypackage"
+Homepage = "https://github.com/HenriqueDomiciano/naboo-py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/naboo"]
