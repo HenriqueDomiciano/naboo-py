@@ -65,6 +65,7 @@ from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
 
 import pyvisa
+from pyvisa.resources import SerialInstrument
 
 logger = logging.getLogger(__name__)
 
@@ -303,7 +304,9 @@ class NabooClient:
             pyvisa.errors.VisaIOError: If the resource cannot be opened.
         """
         self._rm = pyvisa.ResourceManager("@py")
-        self.raw_resource = self._rm.open_resource(resource_name, baud_rate=baud_rate)
+        self.raw_resource = self._rm.open_resource(resource_name)
+        if isinstance(self.raw_resource, SerialInstrument):
+            self.raw_resource.baud_rate = baud_rate
         self.raw_resource.timeout = timeout_ms
         self.raw_resource.write_termination = "\n"
         self.raw_resource.read_termination = "\n"
@@ -865,7 +868,9 @@ class NabooClient:
         deadline = time.monotonic() + max_wait_s
         while self.is_running(channel):
             if time.monotonic() > deadline:
-                raise TimeoutError(f"Timed out waiting for channel {channel} to finish.")
+                raise TimeoutError(
+                    f"Timed out waiting for channel {channel} to finish."
+                )
             time.sleep(poll_interval_s)
 
     def run_and_wait(

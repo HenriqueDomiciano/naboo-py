@@ -3,6 +3,7 @@ import logging
 from unittest.mock import MagicMock, call
 
 import pytest
+from pyvisa.resources import SerialInstrument, USBInstrument
 
 from naboo import client as client_module
 from naboo.client import (
@@ -24,7 +25,9 @@ EXEC_ERROR = '-1,"Execution error"'
 def mock_rm(monkeypatch):
     """Replace pyvisa.ResourceManager with a mock; returns the mock manager."""
     rm = MagicMock(name="ResourceManager")
-    monkeypatch.setattr(client_module.pyvisa, "ResourceManager", lambda *args, **kwargs: rm)
+    monkeypatch.setattr(
+        client_module.pyvisa, "ResourceManager", lambda *args, **kwargs: rm
+    )
     return rm
 
 
@@ -213,17 +216,34 @@ def test_logged_does_not_log_below_debug(caplog):
 
 
 def test_opens_resource_with_baud_rate_and_terminations(mock_rm, inst):
+    inst = MagicMock(spec=SerialInstrument)
+    mock_rm.open_resource.return_value = inst
     NabooClient("ASRL/dev/ttyACM0::INSTR", timeout_ms=750, baud_rate=9600)
-    mock_rm.open_resource.assert_called_once_with("ASRL/dev/ttyACM0::INSTR", baud_rate=9600)
+    mock_rm.open_resource.assert_called_once_with("ASRL/dev/ttyACM0::INSTR")
+    assert inst.baud_rate == 9600
     assert inst.timeout == 750
     assert inst.write_termination == "\n"
     assert inst.read_termination == "\n"
 
 
-def test_default_settings(naboo, mock_rm, inst):
-    mock_rm.open_resource.assert_called_once_with("USB0::FAKE::INSTR", baud_rate=115200)
+def test_opens_resource_non_serial(mock_rm, inst):
+    inst = MagicMock(spec=USBInstrument)
+    mock_rm.open_resource.return_value = inst
+    NabooClient("ASRL/dev/ttyACM0::INSTR", timeout_ms=750)
+    mock_rm.open_resource.assert_called_once_with("ASRL/dev/ttyACM0::INSTR")
+    assert inst.timeout == 750
+    assert inst.write_termination == "\n"
+    assert inst.read_termination == "\n"
+
+
+def test_default_settings_serial(mock_rm):
+    inst = MagicMock(spec=SerialInstrument)
+    mock_rm.open_resource.return_value = inst
+    client = NabooClient("USB0::FAKE::INSTR")
+    mock_rm.open_resource.assert_called_once_with("USB0::FAKE::INSTR")
+    assert inst.baud_rate == 115200
     assert inst.timeout == 2000
-    assert naboo.check_errors is False
+    assert client.check_errors is False
 
 
 def test_uses_pyvisa_py_backend(monkeypatch):
@@ -254,9 +274,8 @@ def test_context_manager_closes(mock_rm, inst):
 
 
 def test_context_manager_closes_on_exception(mock_rm, inst):
-    with pytest.raises(RuntimeError):
-        with NabooClient("USB0::FAKE::INSTR"):
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), NabooClient("USB0::FAKE::INSTR"):
+        raise RuntimeError("boom")
     inst.close.assert_called_once()
 
 
@@ -494,15 +513,13 @@ def test_checked_clean_exit_does_not_raise(naboo, inst):
 
 def test_checked_raises_if_errors_queued(naboo, inst):
     inst.query.side_effect = [EXEC_ERROR, NO_ERROR]
-    with pytest.raises(NabooError, match="checked block"):
-        with naboo.checked():
-            naboo.execute_channel(1)
+    with pytest.raises(NabooError, match="checked block"), naboo.checked():
+        naboo.execute_channel(1)
 
 
 def test_checked_does_not_mask_body_exception_or_poll(naboo, inst):
-    with pytest.raises(KeyError):
-        with naboo.checked():
-            raise KeyError("body failed")
+    with pytest.raises(KeyError), naboo.checked():
+        raise KeyError("body failed")
     inst.query.assert_not_called()
 
 
@@ -713,7 +730,11 @@ def test_execute_channel(naboo, inst):
 
 def test_execute_channels_sends_one_command_each(naboo, inst):
     naboo.execute_channels([1, 5, 9])
-    assert writes(inst) == ["DIGital:EXECute 1", "DIGital:EXECute 5", "DIGital:EXECute 9"]
+    assert writes(inst) == [
+        "DIGital:EXECute 1",
+        "DIGital:EXECute 5",
+        "DIGital:EXECute 9",
+    ]
 
 
 def test_execute_channels_empty_sends_nothing(naboo, inst):
